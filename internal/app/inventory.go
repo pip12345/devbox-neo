@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"strings"
+	"sync"
 
 	"devbox/internal/docker"
 	"devbox/internal/environment"
@@ -137,15 +138,36 @@ func (e *Engine) StatusAll(ctx context.Context, folder string, options StatusOpt
 			records[entry.Record.ID] = entry.Record
 		}
 	}
+	// Config checks mostly wait on the filesystem, which is slow on mounted
+	// Windows drives. Running a bounded number at once keeps refresh time from
+	// growing in step with the session count. Each worker writes only its own
+	// session's view, so report order is unchanged.
+	jobs := make(chan int)
+	var workers sync.WaitGroup
+	for range min(statusWorkers, len(report.Sessions)) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for i := range jobs {
+				view := &report.Sessions[i]
+				r := records[view.SessionID]
+				view.ImageMissing = options.Images && !images[r.Applied.ImageID]
+				e.desiredStatus(view, r)
+			}
+		}()
+	}
 	for i := range report.Sessions {
-		if err := ctx.Err(); err != nil {
-			return report, err
+		if ctx.Err() != nil {
+			break
 		}
-		view := &report.Sessions[i]
-		if r, ok := records[view.SessionID]; ok && view.Error == "" && view.Pending == nil {
-			view.ImageMissing = options.Images && !images[r.Applied.ImageID]
-			e.desiredStatus(view, r)
+		view := report.Sessions[i]
+		if _, ok := records[view.SessionID]; ok && view.Error == "" && view.Pending == nil {
+			jobs <- i
 		}
 	}
-	return report, nil
+	close(jobs)
+	workers.Wait()
+	return report, ctx.Err()
 }
+
+const statusWorkers = 8
