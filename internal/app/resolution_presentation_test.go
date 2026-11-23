@@ -30,7 +30,7 @@ func TestResolutionAndStatusReturnWarningsWithoutRendering(t *testing.T) {
 	if err != nil || len(details.Warnings) != 1 || stderr.Len() != 0 {
 		t.Fatal("status rendered rather than returned warnings", details.Warnings, stderr.String(), err)
 	}
-	report, err := e.StatusAll(context.Background(), "")
+	report, err := e.StatusAll(context.Background(), "", StatusOptions{Images: true})
 	if err != nil || len(report.Sessions) != 1 || len(report.Sessions[0].Warnings) != 1 || stderr.Len() != 0 {
 		t.Fatal(report, stderr.String(), err)
 	}

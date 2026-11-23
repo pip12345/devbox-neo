@@ -12,6 +12,7 @@ import (
 
 	"devbox/internal/app"
 	"devbox/internal/commanderror"
+	"devbox/internal/docker/dockertest"
 	"devbox/internal/environment"
 	"devbox/internal/resource"
 	"devbox/internal/store"
@@ -130,6 +131,20 @@ func TestBulkStatusScreenKeepsDiagnosticsWithoutWideTable(t *testing.T) {
 	}
 	if page.Body != nil || strings.Index(text.String(), "invalid default") > strings.Index(text.String(), "missing default") {
 		t.Fatal("bulk view is unstructured or defaults are unsorted", text.String())
+	}
+}
+
+func TestStatusOverviewReportsMissingImages(t *testing.T) {
+	f, out, _, name := frontendFixture(t, strings.NewReader("0\n"))
+	r := sessionRecord(t, f.e, name)
+	d := f.e.Docker.Runner.(*dockertest.Daemon)
+	delete(d.Images, r.Applied.ImageID)
+	delete(d.Images, r.Applied.ImageTag)
+	if err := f.status(""); err != nil {
+		t.Fatal(err, out.String())
+	}
+	if !strings.Contains(out.String(), "Recorded image missing") {
+		t.Fatal("status overview skipped the image check", out.String())
 	}
 }
 

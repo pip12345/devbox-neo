@@ -5,19 +5,23 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	"devbox/internal/docker"
 	"devbox/internal/docker/dockertest"
 	"devbox/internal/resource"
 	"github.com/spf13/cobra"
 )
 
+// Counts managed container inventories, which every browser status refresh
+// runs once. Single-container lookups filter by id or name instead.
 func statusInventoryCalls(d *dockertest.Daemon) int {
 	count := 0
 	for _, call := range d.Calls {
-		if len(call) > 1 && call[0] == "image" && call[1] == "ls" {
+		if len(call) > 1 && call[0] == "container" && call[1] == "ls" && slices.Contains(call, "label="+docker.Namespace+".managed=true") {
 			count++
 		}
 	}

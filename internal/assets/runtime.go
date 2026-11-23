@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"strings"
+	"sync"
 
 	"devbox/docs"
 )
@@ -82,7 +83,15 @@ func Files() (map[string][]byte, error) {
 	}
 	return files, nil
 }
+
+// The runtime files are compiled into the binary, so one hash serves the whole
+// process. Status resolves every session's config and would otherwise rehash
+// all embedded docs once per session.
 func Hash() (string, error) {
+	return hash()
+}
+
+var hash = sync.OnceValues(func() (string, error) {
 	files, err := Files()
 	if err != nil {
 		return "", err
@@ -93,4 +102,4 @@ func Hash() (string, error) {
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), nil
-}
+})

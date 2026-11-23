@@ -508,7 +508,7 @@ func (f *frontend) foreground(title string, operation func(context.Context) erro
 	}
 	reviewErr := f.m.ReviewOutput()
 	if f.e != nil && f.m.Context.Err() == nil {
-		if _, refreshErr := f.refreshSessions(); refreshErr != nil {
+		if _, refreshErr := f.refreshSessions(app.StatusOptions{}); refreshErr != nil {
 			f.m.Notice("Could not refresh session state. Displayed inventory may be stale: " + displayCell(refreshErr.Error()))
 		}
 	}
@@ -526,7 +526,7 @@ func (f *frontend) status(target string) error {
 		return err
 	}
 	if target == "" {
-		report, err := f.refreshSessions()
+		report, err := f.refreshSessions(app.StatusOptions{Images: true})
 		for _, view := range report.Sessions {
 			f.m.warnings(view.Warnings)
 		}

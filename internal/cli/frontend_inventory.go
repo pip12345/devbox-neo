@@ -6,7 +6,7 @@ import "devbox/internal/app"
 // saved operations replace it so changing focus never resolves every config.
 func (f *frontend) sessionReport() (app.InventoryReport, error) {
 	if f.sessionSnapshot == nil || f.sessionSnapshotDirty {
-		return f.refreshSessions()
+		return f.refreshSessions(app.StatusOptions{})
 	}
 	return *f.sessionSnapshot, f.sessionSnapshotErr
 }
@@ -15,11 +15,13 @@ func (f *frontend) invalidateSessions() {
 	f.sessionSnapshotDirty = true
 }
 
-func (f *frontend) refreshSessions() (app.InventoryReport, error) {
+// The browser never shows image presence, so only the status overview pays for
+// Docker's full image listing.
+func (f *frontend) refreshSessions(options app.StatusOptions) (app.InventoryReport, error) {
 	var report app.InventoryReport
 	err := f.loadEngine()
 	if err == nil {
-		report, err = f.e.StatusAll(f.m.Context, "")
+		report, err = f.e.StatusAll(f.m.Context, "", options)
 	}
 	// Failed refreshes keep the last inventory visible, with the failure reported
 	// separately. A failed initial load is also retained until explicit refresh.

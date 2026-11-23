@@ -181,8 +181,8 @@ func TestBrowserChecksConfigWithoutApplyingIt(t *testing.T) {
 		t.Fatal("browser did not check pending changes", out.String())
 	}
 	for _, call := range d.Calls {
-		if !(call[0] == "container" && (call[1] == "ls" || call[1] == "inspect")) && !(call[0] == "image" && call[1] == "ls") {
-			t.Fatal("browser changed Docker", call)
+		if !(call[0] == "container" && (call[1] == "ls" || call[1] == "inspect")) {
+			t.Fatal("browser changed Docker or listed images", call)
 		}
 	}
 	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(contents, after) {
@@ -191,14 +191,16 @@ func TestBrowserChecksConfigWithoutApplyingIt(t *testing.T) {
 }
 
 func TestSessionMaintenanceSurvivesConfigCheckFailures(t *testing.T) {
-	for _, imageFailure := range []bool{false, true} {
+	for _, refreshFailure := range []bool{false, true} {
 		f, out, _, name := frontendFixture(t, strings.NewReader("10\n0\n"))
 		want := "Config error"
-		if imageFailure {
+		if refreshFailure {
 			want = "Could not refresh session status"
+			failed := false
 			f.e.Docker.Runner.(*dockertest.Daemon).Fail = func(args []string) error {
-				if len(args) > 1 && args[0] == "image" && args[1] == "ls" {
-					return errors.New("image inventory unavailable")
+				if !failed && len(args) > 1 && args[0] == "container" && args[1] == "ls" {
+					failed = true
+					return errors.New("container inventory unavailable")
 				}
 				return nil
 			}
@@ -216,7 +218,7 @@ func TestSessionMaintenanceSurvivesConfigCheckFailures(t *testing.T) {
 
 func TestForegroundRefreshUpdatesPendingChangeNavigation(t *testing.T) {
 	f, out, _, name := frontendFixture(t, strings.NewReader("1\n0\n"))
-	report, err := f.e.StatusAll(context.Background(), "")
+	report, err := f.e.StatusAll(context.Background(), "", app.StatusOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

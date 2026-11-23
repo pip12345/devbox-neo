@@ -25,7 +25,7 @@ func statusCommand(factory engineFactory, localName *string) *cobra.Command {
 			return err
 		}
 		if len(args) == 0 {
-			report, err := e.StatusAll(cmd.Context(), "")
+			report, err := e.StatusAll(cmd.Context(), "", app.StatusOptions{Images: true})
 			for _, view := range report.Sessions {
 				writeWarnings(cmd.ErrOrStderr(), view.Warnings)
 			}

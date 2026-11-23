@@ -32,7 +32,7 @@ func TestMissingContainersStillHaveConfigurationStatus(t *testing.T) {
 			if err != nil || view.Exists || view.Running || (view.ConfigError != "") != tc.invalid || view.Desired != tc.change {
 				t.Fatal(view, err)
 			}
-			report, err := e.StatusAll(ctx, q.Workspace)
+			report, err := e.StatusAll(ctx, q.Workspace, StatusOptions{Images: true})
 			if err != nil || len(report.Sessions) != 1 || report.Sessions[0].Desired != view.Desired || report.Sessions[0].ConfigError != view.ConfigError {
 				t.Fatal(report, err)
 			}

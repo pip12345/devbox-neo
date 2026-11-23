@@ -143,7 +143,7 @@ func TestStatusAllLeavesPendingTransfersUnclassified(t *testing.T) {
 	journal := transferJournal(t, source, destination.Binding, "clone")
 	saveTransferJournal(t, e, journal)
 	write(t, filepath.Join(e.Store.Home, "profiles/test/config.json"), "broken")
-	report, err := e.StatusAll(context.Background(), "")
+	report, err := e.StatusAll(context.Background(), "", StatusOptions{Images: true})
 	if err != nil || len(report.Sessions) != 2 {
 		t.Fatal("pending endpoints were not retained", report, err)
 	}
@@ -158,6 +158,32 @@ func TestStatusAllLeavesPendingTransfersUnclassified(t *testing.T) {
 		if (details.Record != nil) != (view.Target == source.PublicName()) {
 			t.Fatal("incorrect record for pending endpoint", details)
 		}
+	}
+}
+
+func TestStatusAllChecksImagesOnlyWhenRequested(t *testing.T) {
+	e, d, q := fixture(t)
+	ctx := context.Background()
+	made, err := e.Create(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := sessionRecord(t, e, made.SessionID)
+	delete(d.Images, r.Applied.ImageID)
+	delete(d.Images, r.Applied.ImageTag)
+	before := len(d.History())
+	report, err := e.StatusAll(ctx, "", StatusOptions{})
+	if err != nil || len(report.Sessions) != 1 || report.Sessions[0].ImageMissing || report.Sessions[0].Desired != environment.NoChange {
+		t.Fatal("status without images", report, err)
+	}
+	for _, call := range d.History()[before:] {
+		if call[0] == "image" {
+			t.Fatal("status listed images without being asked", call)
+		}
+	}
+	report, err = e.StatusAll(ctx, "", StatusOptions{Images: true})
+	if err != nil || len(report.Sessions) != 1 || !report.Sessions[0].ImageMissing {
+		t.Fatal("status with images", report, err)
 	}
 }
 
@@ -214,7 +240,7 @@ func TestStatusAllClassifiesEachContainerWithoutMutations(t *testing.T) {
 		}
 	}
 	before := len(d.History())
-	report, err := e.StatusAll(ctx, "")
+	report, err := e.StatusAll(ctx, "", StatusOptions{Images: true})
 	views := report.Sessions
 	if err != nil || len(views) != 9 || len(report.UnmatchedContainers) != 1 || report.UnmatchedContainers[0].ContainerName != records["recordless"].Applied.Creation.Name {
 		t.Fatal("wrong environment scope or missing unmatched warning", report, err)
@@ -261,21 +287,21 @@ func TestStatusAllClassifiesEachContainerWithoutMutations(t *testing.T) {
 		}
 	}
 	for _, profile := range []string{"container", "corrupt", "missing"} {
-		report, err = e.StatusAll(ctx, workspaces[profile])
+		report, err = e.StatusAll(ctx, workspaces[profile], StatusOptions{Images: true})
 		if err != nil || len(report.Sessions) != 1 || report.Sessions[0].Target != names[profile] {
 			t.Fatal("folder filter lost an environment", profile, report, err)
 		}
 	}
-	report, err = e.StatusAll(ctx, workspaces["recordless"])
+	report, err = e.StatusAll(ctx, workspaces["recordless"], StatusOptions{Images: true})
 	if err != nil || len(report.Sessions) != 0 || len(report.UnmatchedContainers) != 1 {
 		t.Fatal("folder filter lost the unmatched container", report, err)
 	}
-	report, err = e.StatusAll(ctx, t.TempDir())
+	report, err = e.StatusAll(ctx, t.TempDir(), StatusOptions{Images: true})
 	if err != nil || report.Sessions == nil || len(report.Sessions) != 0 || report.UnmatchedContainers == nil || len(report.UnmatchedContainers) != 0 {
 		t.Fatal("empty selection must retain empty arrays", report, err)
 	}
 	d.Fail = func([]string) error { return errors.New("Docker unavailable") }
-	if _, err = e.StatusAll(ctx, ""); err == nil {
+	if _, err = e.StatusAll(ctx, "", StatusOptions{Images: true}); err == nil {
 		t.Fatal("unavailable Docker appeared successful")
 	}
 }

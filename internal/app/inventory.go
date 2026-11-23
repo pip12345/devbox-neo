@@ -101,9 +101,17 @@ func (e *Engine) sessionInventory(ctx context.Context, entries []store.Entry, li
 	return report
 }
 
+// StatusOptions selects optional StatusAll checks.
+type StatusOptions struct {
+	// Images reports whether each recorded image still exists. Docker can only
+	// answer by listing every image, which can take hundreds of milliseconds, so
+	// callers that never show ImageMissing leave it off.
+	Images bool
+}
+
 // StatusAll checks saved environments even when their containers are missing.
 // Broken records and pending transfers remain visible without guessed baselines.
-func (e *Engine) StatusAll(ctx context.Context, folder string) (InventoryReport, error) {
+func (e *Engine) StatusAll(ctx context.Context, folder string, options StatusOptions) (InventoryReport, error) {
 	workspace := ""
 	if folder != "" {
 		var err error
@@ -117,9 +125,11 @@ func (e *Engine) StatusAll(ctx context.Context, folder string) (InventoryReport,
 		return InventoryReport{}, err
 	}
 	report := e.sessionInventory(ctx, entries, live, workspace)
-	images, err := e.Docker.ImageIDs(ctx)
-	if err != nil {
-		return report, err
+	var images map[string]bool
+	if options.Images {
+		if images, err = e.Docker.ImageIDs(ctx); err != nil {
+			return report, err
+		}
 	}
 	records := map[string]store.Record{}
 	for _, entry := range entries {
@@ -133,7 +143,7 @@ func (e *Engine) StatusAll(ctx context.Context, folder string) (InventoryReport,
 		}
 		view := &report.Sessions[i]
 		if r, ok := records[view.SessionID]; ok && view.Error == "" && view.Pending == nil {
-			view.ImageMissing = !images[r.Applied.ImageID]
+			view.ImageMissing = options.Images && !images[r.Applied.ImageID]
 			e.desiredStatus(view, r)
 		}
 	}
