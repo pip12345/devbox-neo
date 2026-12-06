@@ -13,6 +13,7 @@ nav = [
     {"Networking" = "guides/networking.md"},
     {"SSH sharing" = "guides/ssh.md"},
     {"Manage environments" = "guides/managing-environments.md"},
+    {"Ways to use Devbox" = "guides/ideas.md"},
   ]},
   {"Reference" = [
     {"Commands" = "reference/commands.md"},

@@ -71,3 +71,5 @@ Review **Preview deletion**, then choose **Delete…**. Whole-session deletion a
 Neither choice deletes project files, configs, managed authentication, or shared caches. **Force** permits interrupting active container commands. It does not bypass saved-data protections.
 
 For bulk cleanup, use **All-session operations → Bulk deletion** and review the selected targets. [Deletion flags](../reference/commands.md#deletion) cover scripting and filters.
+
+**Next:** [Ways to use Devbox](ideas.md).

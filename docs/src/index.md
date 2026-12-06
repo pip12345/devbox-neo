@@ -18,6 +18,7 @@ Follow [Getting started](guides/getting-started.md) to build Devbox, choose a co
 - [Networking](guides/networking.md) — reach your dev server and other services.
 - [SSH sharing](guides/ssh.md) — let the agent use a connection you authenticate.
 - [Manage environments](guides/managing-environments.md) — recreate, copy, recover, and delete.
+- [Ways to use Devbox](guides/ideas.md) — layered configs, host Docker, server setup, and more.
 
 ## Look up
 
