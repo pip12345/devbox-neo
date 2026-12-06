@@ -162,7 +162,10 @@ type Streams struct {
 	Err io.Writer
 	TTY bool
 }
-type Runtime struct{ Runner Runner }
+type Runtime struct {
+	Runner Runner
+	Kind   Kind
+}
 
 func (r Runtime) capture(ctx context.Context, args ...string) ([]byte, error) {
 	var out bytes.Buffer
@@ -171,7 +174,7 @@ func (r Runtime) capture(ctx context.Context, args ...string) ([]byte, error) {
 		var unavailable *commanderror.Error
 		if !errors.As(err, &unavailable) || unavailable.Code != "docker_unavailable" {
 			err = commanderror.New("docker_inventory_unavailable", "Cannot list Docker containers.", "", err,
-				commanderror.Step{Command: []string{"docker", "info"}, Reason: "Check Docker access"})
+				commanderror.Step{Command: []string{r.binary(), "info"}, Reason: "Check Docker access"})
 		}
 	}
 	return out.Bytes(), err
@@ -214,6 +217,7 @@ func (r Runtime) inspect(ctx context.Context, target string, byID bool) (Contain
 	if len(list) != 1 || list[0].ID == "" || (byID && list[0].ID != target) || (!byID && strings.TrimPrefix(list[0].Name, "/") != target) {
 		return c, false, fmt.Errorf("container identity changed during inspection")
 	}
+	list[0].Image = canonicalImageID(list[0].Image)
 	return list[0], true, nil
 }
 func (r Runtime) ImageAvailable(ctx context.Context, id string) (bool, error) {
@@ -242,17 +246,29 @@ func (r Runtime) InspectImage(ctx context.Context, ref string) (Image, error) {
 	if err = json.Unmarshal(b, &list); err != nil || len(list) != 1 {
 		return image, fmt.Errorf("invalid image inspection")
 	}
+	list[0].ID = canonicalImageID(list[0].ID)
 	return list[0], nil
+}
+
+// canonicalImageID gives inspect output the "sha256:" form that image listings
+// use. Podman omits the prefix from inspect IDs while Docker includes it.
+func canonicalImageID(id string) string {
+	if id == "" || strings.Contains(id, ":") {
+		return id
+	}
+	return "sha256:" + id
 }
 func (r Runtime) Build(ctx context.Context, p BuildPlan, out io.Writer) (Image, error) {
 	args := []string{"build", "--file", p.Dockerfile, "--tag", p.Tag}
+	args = append(args, r.podmanBuildArgs()...)
 	for _, key := range sortedKeys(p.Arguments) {
 		args = append(args, "--build-arg", key+"="+p.Arguments[key])
 	}
 	if p.NoCache {
 		args = append(args, "--no-cache")
 	}
-	if p.NoProvenance {
+	if p.NoProvenance && r.Kind != Podman {
+		// Podman exports no BuildKit attestations and rejects this flag.
 		args = append(args, "--provenance=false")
 	}
 	labels := ImageLabels(p.Installation)
@@ -280,7 +296,7 @@ func (r Runtime) Untag(ctx context.Context, tag, expectedID, installation string
 	if image.ID != expectedID {
 		return fmt.Errorf("image tag no longer points to its recorded image")
 	}
-	_, err = r.capture(ctx, "image", "rm", tag)
+	_, err = r.capture(ctx, r.untagArgs(tag)...)
 	return err
 }
 
@@ -307,6 +323,7 @@ func (r Runtime) Create(ctx context.Context, p CreatePlan, o Owner) (string, err
 		return "", fmt.Errorf("invalid managed restart policy")
 	}
 	args := []string{"create", "--name", p.Name, "--init", "--user", "devuser", "--workdir", "/workspace", "--restart", p.RestartPolicy}
+	args = append(args, r.podmanCreateArgs(p.Network)...)
 	labels := o.Labels()
 	for _, k := range sortedKeys(labels) {
 		args = append(args, "--label", k+"="+labels[k])

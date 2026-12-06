@@ -9,6 +9,7 @@ Notation: replace `<placeholders>` and uppercase values such as `NAME` with your
 | Input | Meaning |
 |---|---|
 | `--home PATH` | Devbox home (overrides `DEVBOX_HOME`, then `~/.devbox-neo`) |
+| `DEVBOX_RUNTIME` | `docker` or `podman`. Needed only when real Docker and Podman are both installed. Otherwise Devbox uses the installed runtime, and the `docker` command from `podman-docker` counts as Podman. Keep one runtime per home, because sessions only see containers and images from the runtime that created them |
 | `<target>` | A project folder or exact public session name from `list` |
 | `--name NAME` | Select a folder-local session instead of the folder default |
 | `.` | Current folder |
@@ -34,7 +35,7 @@ These browsers require terminal input/output. Otherwise, including `TERM=dumb`, 
 |---|---|
 | `create <folder> --name NAME --config REF [--default]` | Create a stopped session. Repeat `--config` for an ordered list |
 | `open <target> [-- args...]` | Launch the harness |
-| `start <target>` | Keep running until Stop, including after Docker restarts |
+| `start <target>` | Keep running until Stop, including after Docker restarts. With Podman, reboot survival needs `systemctl --user enable podman-restart.service` and `loginctl enable-linger` |
 | `stop <target> [--force]` | Stop and clear keep-running intent |
 | `shell <target>` | Open a shell in `/workspace` |
 | `exec <target> -- <argv...>` | Run a command without implicit shell parsing |

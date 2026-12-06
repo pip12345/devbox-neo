@@ -10,7 +10,7 @@ Devbox is a convenience tool, **not a security sandbox**. Give it only the files
 
 ## Get started
 
-You need a Linux host with Docker access from a non-root account. Run these commands from a checkout of this repository. `make install-go` installs the local Go toolchain needed to build:
+You need a Linux host with Docker or rootless Podman access from a non-root account. Run these commands from a checkout of this repository. `make install-go` installs the local Go toolchain needed to build:
 
 ```bash
 make install-go

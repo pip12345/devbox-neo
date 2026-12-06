@@ -23,10 +23,10 @@ type NetworkFacts struct {
 	Networks map[string]docker.Endpoint `json:"networks"`
 }
 
-func networkFacts(r store.Record, c docker.Container) NetworkFacts {
+func networkFacts(r store.Record, c docker.Container, defaultNetwork string) NetworkFacts {
 	primary := r.Applied.Creation.Network
 	if primary == "default" {
-		primary = "bridge"
+		primary = defaultNetwork
 	}
 	for name, endpoint := range c.NetworkSettings.Networks {
 		if endpoint.NetworkID == primary {
@@ -56,7 +56,7 @@ func (e *Engine) NetworkFacts(ctx context.Context, target, localName string) (Ne
 		return NetworkFacts{}, commanderror.New("container_missing", "Container not found; network details are unavailable.", r.PublicName(), nil,
 			commanderror.Next("Recreate from current configuration", "recreate", r.PublicName()))
 	}
-	return networkFacts(r, c), nil
+	return networkFacts(r, c, e.Docker.DefaultNetwork()), nil
 }
 func validateSecondaryNetwork(name string) error {
 	if !config.NetworkName.MatchString(name) || name == "default" || name == "host" {
@@ -101,7 +101,7 @@ func (e *Engine) changeNetwork(ctx context.Context, lock *store.Locked, r store.
 	if r.Applied.Creation.Network == "host" || c.HostConfig.NetworkMode == "host" {
 		return "", commanderror.New("network_host_mode", "Host-network containers cannot attach secondary networks.", r.PublicName(), nil)
 	}
-	facts := networkFacts(r, c)
+	facts := networkFacts(r, c, e.Docker.DefaultNetwork())
 	actual := name
 	for candidate, endpoint := range facts.Networks {
 		if endpoint.NetworkID == name {
@@ -186,7 +186,7 @@ func (e *Engine) NetworkFactsAll(ctx context.Context) (BatchReport[NetworkFacts]
 			item.outcome.Status, item.outcome.Reason = BatchSkipped, "Container not found."
 			return nil
 		}
-		facts := networkFacts(r, c)
+		facts := networkFacts(r, c, e.Docker.DefaultNetwork())
 		item.outcome.Result = &facts
 		return nil
 	})

@@ -8,6 +8,13 @@ The initial session-structure refactor delivered schema 6 with ID-based lookup/l
 
 Local config discovery and CLI/menu rename implemented. Local discovery filters out config-layer parse failures without restricting directory names or requiring runnable settings. Invalid named configs remain visible for repair. `make test-fast` passes, including parser-boundary and picker regressions. Live Docker and manual terminal acceptance remain unrun.
 
+## Podman runtime: implemented, live Docker regression pending
+
+- `DEVBOX_RUNTIME` and automatic selection choose Docker or Podman. The `podman-docker` wrapper counts as Podman. Podman containers get keep-id user mapping, disabled SELinux labels and the `podman` default network. Builds use the Docker format without `--provenance`, and temporary build images are untagged so Podman keeps its layer cache.
+- `make test-fast` passes. Integration tests select the runtime the same way as the CLI. Against rootless Podman 5.8 in an Incus container, all live tests pass except the SSH test's `host=true` case: its fixture reaches the container's IP from the host, which rootless Podman networks do not allow.
+- Inside Incus, Podman cannot stop a container with live exec sessions unless the Incus container sets `security.syscalls.deny_default=false`, because the default seccomp policy blocks `open_by_handle_at`.
+- Live Docker, SELinux enforcement, real `--host-master` targets and manual terminal acceptance remain unrun.
+
 ## Session list config visibility
 
 Only config chains move to `--wide`. The other default columns and JSON remain unchanged. Full fast-suite equivalent and CLI vet pass, including column and terminal-marker regressions.

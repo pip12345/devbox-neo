@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -29,16 +28,13 @@ func dockerHarnessLifecycle(t *testing.T, harnessName string) {
 	if os.Getenv("DEVBOX_DOCKER_TEST") != "1" {
 		t.Skip("run make test-integration to opt in to isolated Docker work")
 	}
-	if _, err := exec.LookPath("docker"); err != nil {
-		t.Fatal("real-Docker acceptance requires the Docker CLI and a reachable daemon")
-	}
 	if os.Getuid() == 0 || os.Getgid() == 0 {
 		t.Fatal("run this Linux integration test as a non-root user")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
-	runner := docker.ExecRunner{}
-	if err := runner.Run(ctx, docker.Command{Args: []string{"info"}}); err != nil {
+	runtime := docker.SelectInstalled(os.Getenv)
+	if err := runtime.Runner.Run(ctx, docker.Command{Args: []string{"info"}}); err != nil {
 		t.Fatalf("Docker unavailable: %v", err)
 	}
 	s, err := store.Open(ctx, t.TempDir())
@@ -58,7 +54,7 @@ func dockerHarnessLifecycle(t *testing.T, harnessName string) {
 		t.Fatal(err)
 	}
 	output := &integrationOutput{logf: t.Logf}
-	e := &Engine{Store: s, Docker: docker.Runtime{Runner: runner}, Streams: docker.Streams{Out: output, Err: output}, UID: os.Getuid(), GID: os.Getgid()}
+	e := &Engine{Store: s, Docker: runtime, Streams: docker.Streams{Out: output, Err: output}, UID: os.Getuid(), GID: os.Getgid()}
 	e.OnDiagnostic = func(d Diagnostic) { t.Logf("diagnostic: %+v", d) }
 	q := CreateRequest{Workspace: workspace, LocalName: "test", Sources: []config.Reference{{Label: "base", Kind: config.ReferenceFixed, Path: profile.Root}}}
 	var createdID string

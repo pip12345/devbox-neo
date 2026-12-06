@@ -46,7 +46,7 @@ The `--` separates Devbox options from the command. Add `--name work` before it 
 
 ## Keep services running
 
-Normally, the container stops when its last attached command exits. Choose **Start** to keep it running until **Stop**, even after Docker restarts. This does not resume old harness processes or terminals after a reboot.
+Normally, the container stops when its last attached command exits. Choose **Start** to keep it running until **Stop**, even after Docker restarts. With Podman, this needs `systemctl --user enable podman-restart.service` and `loginctl enable-linger` on the host. This does not resume old harness processes or terminals after a reboot.
 
 Stop refuses while Devbox commands are active. Finish them first. Use Force only when you intend to interrupt them.
 

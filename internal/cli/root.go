@@ -49,7 +49,7 @@ func sessionNameFlag(cmd *cobra.Command, name *string) *cobra.Command {
 }
 
 func New() *cobra.Command {
-	return newRoot(docker.Runtime{Runner: docker.ExecRunner{}})
+	return newRoot(docker.SelectInstalled(os.Getenv))
 }
 
 func newRoot(runtime docker.Runtime) *cobra.Command {

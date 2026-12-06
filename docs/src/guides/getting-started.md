@@ -8,7 +8,7 @@ Three terms you'll see:
 - **Config:** reusable settings a session uses, such as which coding tool to launch.
 - **Harness:** the coding tool Devbox launches—Pi, OpenCode, or Claude Code.
 
-Run these commands on your **Linux host**, not inside a Devbox container. You need Docker access from a non-root account, Bash, Make, curl, and tar. The installation step downloads Go 1.24.2 locally for the build. You do not need Go installed beforehand.
+Run these commands on your **Linux host**, not inside a Devbox container. You need Docker or rootless Podman access from a non-root account, Bash, Make, curl, and tar. The installation step downloads Go 1.24.2 locally for the build. You do not need Go installed beforehand.
 
 ## Build and launch
 

@@ -39,7 +39,7 @@ func (e *Engine) writeRuntime(ctx context.Context, r store.Record, includeDocs b
 			return err
 		}
 	}
-	facts := networkFacts(r, c)
+	facts := networkFacts(r, c, e.Docker.DefaultNetwork())
 	b, err := json.MarshalIndent(facts, "", "  ")
 	if err != nil {
 		return err

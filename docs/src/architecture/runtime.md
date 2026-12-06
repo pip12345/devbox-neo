@@ -17,7 +17,7 @@ All paths below are under `internal/`.
 | `harness` | Definitions, defaults, declared mounts and capabilities |
 | `store` | Records, external locks, leases, transfer journals |
 | `filesync` | Managed file and shared-JSON reconciliation |
-| `docker` | Typed Docker requests and ownership checks |
+| `docker` | Typed Docker/Podman requests, runtime selection, and ownership checks |
 | `sshshare` | SSH master processes, publication, revocation |
 | `assets` | Installed agent guide, documentation, network-data bundle |
 | `commanderror` | Typed failures and suggested next steps |
@@ -45,6 +45,21 @@ Commands translate operation-specific requests. They do not implement lifecycle 
 | Identity, locking, delete, transfer | [State and transactions](state.md) |
 | Menus, terminal handoff, completion | [Interactive frontend](interactive.md) |
 | Authentication and connection lifetime | [SSH sharing](ssh.md) |
+
+## Container runtimes
+
+`docker.SelectInstalled` picks the CLI once per process. `DEVBOX_RUNTIME` wins. Otherwise the only installed CLI is used, and a `docker` command whose `--version` reports Podman (the `podman-docker` wrapper) counts as Podman. Two real runtimes, or a `docker` override that names the wrapper, fail selection. A failed selection fails only container commands, with `docker_unavailable`.
+
+Podman runs the same commands. `Runtime.Kind` gates its differences in `internal/docker/kind.go`, so callers never branch on the runtime:
+
+- Rootless Podman maps the host user to a different container UID unless created with `--userns=keep-id`, which bind-mounted workspace and state files need.
+- SELinux blocks bind mounts from the user's home unless labels are disabled for the container.
+- Rootless Podman's default network (pasta) cannot attach secondary networks. Podman's `podman` bridge network stands in for Docker's `bridge` as the `default` primary network.
+- Builds use the Docker image format so `SHELL` takes effect, and omit BuildKit's `--provenance`, which Podman rejects.
+- Podman's layer cache is made of image records. `image rm` deletes the untagged parents that hold it, so Podman untags temporary build images instead.
+- Podman inspection reports image IDs without `sha256:` and lists one row per tag. Inspection results are normalized to the listing form.
+
+Records do not store the runtime. A home used with a different runtime sees its containers and images as missing.
 
 ## Error ownership and rendering
 

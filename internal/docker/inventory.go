@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -54,6 +55,9 @@ func (r Runtime) containerInventory(ctx context.Context, filters ...string) ([]C
 	if err = json.Unmarshal(b, &containers); err != nil {
 		return nil, fmt.Errorf("invalid container inventory")
 	}
+	for i := range containers {
+		containers[i].Image = canonicalImageID(containers[i].Image)
+	}
 	expected := map[string]bool{}
 	for _, id := range ids {
 		expected[id] = true
@@ -75,7 +79,9 @@ func (r Runtime) TaggedImage(ctx context.Context, tag string) (Image, bool, erro
 	if err != nil {
 		return Image{}, false, err
 	}
-	ids := strings.Fields(string(b))
+	// Podman prints one row per tag of each matching image, so an image with
+	// several tags repeats its ID. Only distinct IDs make the tag ambiguous.
+	ids := slices.Compact(slices.Sorted(slices.Values(strings.Fields(string(b)))))
 	if len(ids) == 0 {
 		return Image{}, false, nil
 	}

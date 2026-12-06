@@ -5,7 +5,6 @@ package app
 import (
 	"context"
 	"os"
-	"os/exec"
 	"slices"
 	"testing"
 	"time"
@@ -19,13 +18,10 @@ func TestDockerLayeredBuildCache(t *testing.T) {
 	if os.Getenv("DEVBOX_DOCKER_TEST") != "1" {
 		t.Skip("run make test-integration to opt in to isolated Docker work")
 	}
-	if _, err := exec.LookPath("docker"); err != nil {
-		t.Fatal("real-Docker acceptance requires the Docker CLI and a reachable daemon")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	runner := docker.ExecRunner{}
-	if err := runner.Run(ctx, docker.Command{Args: []string{"info"}}); err != nil {
+	runtime := docker.SelectInstalled(os.Getenv)
+	if err := runtime.Runner.Run(ctx, docker.Command{Args: []string{"info"}}); err != nil {
 		t.Fatalf("Docker unavailable: %v", err)
 	}
 	s, err := store.Open(ctx, t.TempDir())
@@ -33,7 +29,7 @@ func TestDockerLayeredBuildCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := &integrationOutput{logf: t.Logf}
-	e := &Engine{Store: s, Docker: docker.Runtime{Runner: runner}, Streams: docker.Streams{Out: output, Err: output}}
+	e := &Engine{Store: s, Docker: runtime, Streams: docker.Streams{Out: output, Err: output}}
 	var tags []string
 	t.Cleanup(func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)

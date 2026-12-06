@@ -44,7 +44,7 @@ func TestDockerSSHMastersThroughProxyJump(t *testing.T) {
 	write(t, filepath.Join(state.Home, "harnesses/third/harness.json"), definition)
 	write(t, filepath.Join(state.Home, "profiles/test/config.json"), `{"version":1,"harness":"third"}`)
 	output := &integrationOutput{logf: t.Logf}
-	e := &Engine{Store: state, Docker: docker.Runtime{Runner: docker.ExecRunner{}}, Streams: docker.Streams{Out: output, Err: output}, UID: os.Getuid(), GID: os.Getgid()}
+	e := &Engine{Store: state, Docker: docker.SelectInstalled(os.Getenv), Streams: docker.Streams{Out: output, Err: output}, UID: os.Getuid(), GID: os.Getgid()}
 	e.OnDiagnostic = func(d Diagnostic) { t.Logf("diagnostic: %+v", d) }
 	t.Log("create: build isolated SSH server fixture")
 	result, err := e.Create(ctx, CreateRequest{Workspace: t.TempDir(), LocalName: "test", Sources: []config.Reference{{Label: "base", Kind: config.ReferenceFixed, Path: filepath.Join(state.Home, "profiles/test")}}})
@@ -68,7 +68,7 @@ func TestDockerSSHMastersThroughProxyJump(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ip := c.NetworkSettings.Networks["bridge"].IPAddress
+	ip := c.NetworkSettings.Networks[e.Docker.DefaultNetwork()].IPAddress
 	if ip == "" {
 		t.Fatal("missing default bridge IP")
 	}
